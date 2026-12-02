@@ -19,5 +19,6 @@
 #define TFS_ERR_EOF -14
 #define TFS_ERR_INVALID_OFFSET -15
 #define TFS_ERR_CORUPT_FS -16
+#define TFS_ERR_NO_MEMORY -17
 
 #endif

@@ -98,9 +98,11 @@ int writeBlock(int disk, int bNum, void *block){
 	//bNum = block number to write to
 	//block = buffer containing the data to write to the disk
 
-	if (disk < 0 || bNum < 0 || block == NULL){
+	if (disk < 0 || disk >= MAX_DISKS || openDisks[disk] == 0 ||
+		bNum < 0 || block == NULL) {
 		return TFS_ERR_INVALID_PARAM;
 	}
+
 	off_t diskSize = lseek(disk, 0, SEEK_END); //find total size of the disk
 	if (diskSize < 0){
 		return TFS_ERR_DISK_WRITE;
