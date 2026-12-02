@@ -2,6 +2,7 @@
 #define TINYFS_INTERNAL_H
 
 #include "tinyFS.h"
+#include <stdint.h>
 
 enum tfs_block_type {
     TFS_SUPERBLOCK = 1,
@@ -24,7 +25,21 @@ enum {
     TFS_EXTENT_CAPACITY = BLOCKSIZE - TFS_EXTENT_DATA_OFFSET
 };
 
-/* Feature H: check an open disk before publishing it as mounted. */
+/* Feature H. */
 int tfs_checkDisk(int disk);
+
+extern int mountedDisk;
+
+struct tfs_open_entry {
+    fileDescriptor fd;
+    uint32_t inode;
+    uint32_t offset;
+    struct tfs_open_entry *next;
+};
+
+extern struct tfs_open_entry *tfs_open_files;
+void tfs_clearOpenFiles(void);
+
+int tfs_createInode(const char *name);
 
 #endif

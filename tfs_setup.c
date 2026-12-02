@@ -80,22 +80,23 @@ int tfs_mount(char *diskname){
 		return TFS_ERR_INVALID_FS;
 	}
 
-	//TODO: call consistancy checker
+	int result = tfs_checkDisk(disk);
+	if (result < 0) {
+		closeDisk(disk);
+		return result;
+	}
 	
 	mountedDisk = disk; //set currently mounted disk
 	return 0;
 }
 
-int tfs_inmount(void){
-	if (mountedDisk < 0) { //check that file system is mounted
-		return TFS_ERR_NOT_MOUNTED;
-	}
+int tfs_unmount(void)
+{
+    if (mountedDisk < 0)
+        return TFS_ERR_NOT_MOUNTED;
 
-	//TODO: clear open resource table
-	
-	if (closeDisk(mountedDisk) < 0) {
-		return TFS_ERR_DISK_CLOSE;
-	} 
-	mountedDisk = -1;
-	return 0;
-} 
+    int result = closeDisk(mountedDisk);
+    mountedDisk = -1;
+    tfs_clearOpenFiles();
+    return result;
+}
