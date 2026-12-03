@@ -12,10 +12,9 @@ I implemented the linked lists for file data and free blocks, including allocati
 
 ### [Teammate 2 name] — Disk emulator and filesystem setup
 
+### Elaina Lyons — Open-file management
 
-
-### [Teammate 3 name] — Open-file management
-
+I implemented `tfs_openFile`, `tfs_closeFile`, and `tfs_seek`. These functions in `tfs_storage.c` create or open files, manage entries in the open-file table, and move the current position within a file. In `tinyFSDemo.c` I also added tests for invalid filenames, opening the same file twice with independent positions, and valid and invalid seeks.
 
 ## On-disk layout
 
@@ -23,28 +22,33 @@ Every block stores its type at byte 0 and magic number `0x44` at byte 1. Bytes 2
 
 ## Build and demo
 
-Run the current disk, storage, and feature checks with:
+Build the demo with:
+
+```sh
+make
+```
+
+Run the demo with:
+
+```sh
+./tinyFSDemo
+```
+
+Run the disk smoke test and full TinyFS demo checks with:
 
 ```sh
 make test
 ```
 
-The storage-only run passed the four-disk I/O and reopen checks, the 200-byte and 1000-byte file cases, and the out-of-space write check. The out-of-space test verifies that the existing file contents survive a failed replacement.
+The checks cover disk block I/O and persistence, file creation and reopening, reading and writing, seeking, closing files, an invalid
+filename, and file contents after remounting. They also check that a failed out-of-space write leaves the existing contents intact.
 
 - **Feature A:** The demo deletes a file to leave a gap, prints the block map before and after defrag, and verifies that the remaining free blocks are contiguous at the end. It reads the surviving file through the same open descriptor to check that the data and read position were preserved.
 - **Feature H:** The demo verifies that mount rejects five corrupted images: a free-list cycle, orphaned free blocks, an out-of-range link, bad block magic, and a block of the wrong type on the free list.
 
-Once the open-file module is integrated, set `OPEN_FILE_SRC` in the Makefile to its filename and run:
-
-```sh
-make clean
-make
-make test
-./tinyFSDemo
-```
-
-The full API run will also check seek, closed descriptors, and file contents after remount. The professor's `diskTest.c` and `tfsTest.c` are separate test programs with their own `main` functions.
+The professor's `diskTest.c` and `tfsTest.c` are separate test programs with their own `main` functions.
 
 ## Tradeoffs and limitations
 
 Linked lists let TinyFS reuse noncontiguous blocks, and finding a later extent requires walking the chain. Storage operations stage disk images in memory, so memory use grows with disk size. The implementation attempts to restore affected blocks after a write failure. Recovery after a crash is outside its scope.
+Seeking to the end of a file is allowed but seeking beyond the end returns an error.

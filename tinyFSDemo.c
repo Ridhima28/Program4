@@ -241,6 +241,82 @@ static void demo_consistency(void)
     puts("PASS: feature H (mount rejects inconsistent images)");
 }
 
+#ifndef TFS_DEMO_STORAGE_ONLY
+    static void demo_open_close_seek(void)
+    {
+        require(tfs_openFile("notes") == TFS_ERR_NOT_MOUNTED,
+            "open without a mounted disk");
+        require(tfs_closeFile(1) == TFS_ERR_NOT_MOUNTED,
+                "close without a mounted disk");
+        require(tfs_seek(1, 0) == TFS_ERR_NOT_MOUNTED,
+                "seek without a mounted disk");
+
+        require(tfs_mkfs(disk_path, DEFAULT_DISK_SIZE) == TFS_SUCCESS,
+            "format open-file test disk");
+
+        require(tfs_mount(disk_path) == TFS_SUCCESS,
+                "mount open-file test disk");
+        
+        // Test invalid filenames
+        require(tfs_openFile("12345678901") == TFS_ERR_INVALID_NAME,
+            "reject a filename longer than 10 characters");
+
+        // Opening same file twice
+        fileDescriptor first = tfs_openFile("notes");
+        require(first >= 0, "create notes");
+
+        require(tfs_writeFile(first, "Hello", 5) == TFS_SUCCESS,
+                "write notes");
+
+        fileDescriptor second = tfs_openFile("notes");
+        require(second >= 0, "open notes a second time");
+        require(second != first, "each opening has a different descriptor");
+
+        char byte;
+
+        require(tfs_readByte(first, &byte) == TFS_SUCCESS && byte == 'H',
+                "first opening reads H");
+
+        require(tfs_readByte(first, &byte) == TFS_SUCCESS && byte == 'e',
+                "first opening advances to e");
+
+        require(tfs_readByte(second, &byte) == TFS_SUCCESS && byte == 'H',
+                "second opening has its own position");
+
+        // Test seek and its boundaries
+        require(tfs_seek(first, 1) == TFS_SUCCESS,
+        "seek to position 1");
+
+        require(tfs_readByte(first, &byte) == TFS_SUCCESS && byte == 'e',
+                "read e after seeking");
+        
+        // The previous read left first at position 2. 
+        require(tfs_seek(first, -1) == TFS_ERR_INVALID_OFFSET,
+                "reject a negative seek");
+
+        require(tfs_readByte(first, &byte) == TFS_SUCCESS && byte == 'l',
+                "negative seek leaves position unchanged");
+
+        // That read left first at position 3.
+        require(tfs_seek(first, 6) == TFS_ERR_INVALID_OFFSET,
+                "reject a seek beyond the end");
+
+        require(tfs_readByte(first, &byte) == TFS_SUCCESS && byte == 'l',
+                "out-of-range seek leaves position unchanged");
+        
+        require(tfs_closeFile(first) == TFS_SUCCESS,
+                "close first descriptor");
+
+        require(tfs_closeFile(second) == TFS_SUCCESS,
+                "close second descriptor");
+
+        require(tfs_unmount() == TFS_SUCCESS,
+                "unmount open-file test disk");
+
+        puts("PASS: open, close, and seek checks");
+    }
+#endif
+
 int main(void)
 {
     int temp_fd = mkstemp(disk_path);
@@ -254,6 +330,9 @@ int main(void)
 
     demo_small_and_large_files();
     demo_core_and_defrag();
+    #ifndef TFS_DEMO_STORAGE_ONLY
+        demo_open_close_seek();
+    #endif
     demo_consistency();
     puts("All enabled TinyFS demo checks passed.");
     return EXIT_SUCCESS;

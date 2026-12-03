@@ -506,3 +506,142 @@ int tfs_defrag(void)
     free(original.blocks);
     return result;
 }
+
+fileDescriptor tfs_openFile(char *name)
+{
+    if (mountedDisk < 0)
+        return TFS_ERR_NOT_MOUNTED;
+    if (!name || !valid_name((const unsigned char *)name))
+        return TFS_ERR_INVALID_NAME;
+
+    // Choose an unused file descriptor
+    int fd = 1;
+    while (find_open(fd)) {
+        if (fd == INT_MAX)
+            return TFS_ERR_NO_SPACE;
+
+        fd++;
+    }
+
+    // Make space for the open-file entry
+    struct tfs_open_entry *entry = malloc(sizeof *entry);
+    if (!entry)
+        return TFS_ERR_NO_MEMORY;
+
+    // Load and check the disk
+    struct image image;
+    int result = load_mounted(&image); // reads the blocks
+    if (result < 0) {
+        free(entry);
+        return result;
+    }
+
+    result = check_image(&image); // checks that the disk structure is consistent
+
+    if (result < 0) {
+        free(image.blocks);
+        free(entry);
+        return result;
+    }
+
+    // Look for an existing file
+    int inode = 0;
+
+    // check one block at a time, starting with block 1 (block 0 is the superblock)
+    for (uint32_t i = 1; i < image.count; i++) {
+        // if inode block then compare the name in the inode with the name passed to the function
+        if (image.blocks[i][TFS_TYPE_OFFSET] == TFS_INODE && 
+            strcmp((char *)image.blocks[i] + TFS_INODE_NAME_OFFSET,
+                name) == 0) {
+            // If the names match, save the block number in inode and stop searching
+            inode = (int)i;
+            break;
+        }
+    }
+
+    // Create the file if it wasn’t found
+    if (inode == 0) {
+        inode = tfs_createInode(name);
+        if (inode < 0) {
+            free(entry);
+            free(image.blocks);
+            return inode;
+        }
+    }
+
+    free(image.blocks); 
+
+    // Fill in the entry and return the descriptor
+    entry->fd = fd;
+    entry->inode = (uint32_t)inode;
+    entry->offset = 0;
+
+    entry->next = tfs_open_files;
+    tfs_open_files = entry;
+
+    return fd;
+}
+
+int tfs_closeFile(fileDescriptor fd)
+{
+    // removes one entry from the open-file table. It frees the memory used to track that opening, 
+    // but the file and its contents stay on the disk
+    if (mountedDisk < 0)
+        return TFS_ERR_NOT_MOUNTED;
+
+    // Start at the beginning of the list
+    // tfs_open_files → entry A → entry B → entry C → NULL
+    struct tfs_open_entry **slot = &tfs_open_files;
+
+    // Visit each entry
+    while (*slot) {
+        struct tfs_open_entry *entry = *slot;
+
+        // Check whether this is the entry we want.
+        if (entry->fd == fd) {
+            *slot = entry->next; // changes the preceding link to skip over this entry.
+            free(entry);
+            return TFS_SUCCESS;
+        }
+
+        slot = &entry->next;
+    }
+
+    // Handle a descriptor that wasn’t found
+    return TFS_ERR_INVALID_FD;
+
+}
+
+// Moves the current position for an open file
+int tfs_seek(fileDescriptor fd, int offset)
+{
+    if (offset < 0)
+        return TFS_ERR_INVALID_OFFSET;
+
+    // Find the open file and load its information
+    struct image image;
+    struct tfs_open_entry *entry;
+
+    int result = load_file(fd, &image, &entry);
+
+    if (result < 0)
+        return result;
+    
+    // Read the file’s size from its inode
+    uint32_t size = get32(image.blocks[entry->inode],
+                      TFS_INODE_SIZE_OFFSET);
+    
+    // Check that the new offset is valid
+    if ((uint32_t)offset > size) {
+        // allows an offset equal to the file size, but rejects one beyond it. seeking to end of file succeeds, but 
+        // subsequent read returns TFS_ERR_EOF
+        free(image.blocks);
+        return TFS_ERR_INVALID_OFFSET;
+    }
+
+    // move the position
+    entry->offset = (uint32_t)offset;
+
+    free(image.blocks); // load_file allocated that memory when it loaded the disk
+    return TFS_SUCCESS;
+}
