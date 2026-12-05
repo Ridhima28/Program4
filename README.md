@@ -16,8 +16,11 @@ I implemented the linked lists for file data and free blocks, including allocati
 
 I implemented `tfs_openFile`, `tfs_closeFile`, and `tfs_seek`. These functions in `tfs_storage.c` create or open files, manage entries in the open-file table, and move the current position within a file. In `tinyFSDemo.c` I also added tests for invalid filenames, opening the same file twice with independent positions, and valid and invalid seeks.
 
-## On-disk layout
+### Kalani Sterling - Disk Emulator and Filesystem setup
 
+I implemented the disk emulator functions openDisk(), closeDisk(), readBlock(), and writeBlock() in libDisk.c. These functions handle disk creation, block-aligned reading, and writing, disk validation, and tracking open disk descriptors. I also implemented the file system setup functions `tfs_mkfs()`,`tfs_mount()`, and `tfs_unmount()` in `tfs_setup.c`. These functions handle formatting the disk, initilizing the superblock and linked list of free blocks, validating the file system, and managing the currently mounted disk. I also created `tinyFS_errno.h` to establish shared error codes across the implementation. And I developed and successfully ran independant tests for the disk emulator and file systems formatting. 
+
+## On-disk layout
 Every block stores its type at byte 0 and magic number `0x44` at byte 1. Bytes 2 and 3 are zero. Block 0 is the superblock and points to the head of the free list. Each inode stores a file name, file size, and the first extent block. Each extent links to the next extent and holds up to 248 bytes of file data. Block links and file sizes are stored as 32-bit little-endian values. A link of zero marks the end of a chain.
 
 ## Build and demo
